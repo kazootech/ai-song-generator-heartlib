@@ -421,9 +421,9 @@ class PixArtAlphaCombinedFlowEmbeddings(nn.Module):
         half = self.flow_t_size // 2
         freqs = torch.exp(
             -math.log(max_period)
-            * torch.arange(start=0, end=half, device=timesteps.device)
+            * torch.arange(start=0, end=half, device=timesteps.device, dtype=timesteps.dtype)
             / half
-        ).type(timesteps.type())
+        )
         args = timesteps[:, None] * freqs[None] * scale
         embedding = torch.cat([torch.cos(args), torch.sin(args)], dim=-1)
         if self.flow_t_size % 2:

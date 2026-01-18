@@ -64,6 +64,9 @@ class HeartCodec(PreTrainedModel):
         guidance_scale=1.25,
         device="cuda",
     ):
+        # Convert device string to torch.device if needed, and handle MPS
+        if isinstance(device, str):
+            device = torch.device(device)
         codes = codes.unsqueeze(0).to(device)
         first_latent = torch.randn(codes.shape[0], int(duration * 25), 256).to(
             device

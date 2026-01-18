@@ -1,1 +1,1 @@
-piano,happy
+ukulele,happy,child-friendly

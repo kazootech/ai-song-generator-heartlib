@@ -10,6 +10,7 @@ from tqdm import tqdm
 import torchaudio
 import json
 from transformers import BitsAndBytesConfig
+from contextlib import nullcontext
 
 
 @dataclass
@@ -67,7 +68,8 @@ class HeartMuLaGenPipeline(Pipeline):
         if os.path.isfile(tags):
             with open(tags, encoding="utf-8") as fp:
                 tags = fp.read()
-        assert isinstance(tags, str), f"tags must be a string, but got {type(tags)}"
+        assert isinstance(
+            tags, str), f"tags must be a string, but got {type(tags)}"
 
         tags = tags.lower()
         # encapsulate with special <tag> and </tag> tokens
@@ -108,9 +110,10 @@ class HeartMuLaGenPipeline(Pipeline):
         # cat them together. tags, ref_audio, lyrics
         prompt_len = len(tags_ids) + 1 + len(lyrics_ids)
 
-        tokens = torch.zeros([prompt_len, self._parallel_number], dtype=torch.long)
+        tokens = torch.zeros(
+            [prompt_len, self._parallel_number], dtype=torch.long)
         tokens[: len(tags_ids), -1] = torch.tensor(tags_ids)
-        tokens[len(tags_ids) + 1 :, -1] = torch.tensor(lyrics_ids)
+        tokens[len(tags_ids) + 1:, -1] = torch.tensor(lyrics_ids)
 
         tokens_mask = torch.zeros_like(tokens, dtype=torch.bool)
         tokens_mask[:, -1] = True
@@ -149,7 +152,15 @@ class HeartMuLaGenPipeline(Pipeline):
 
         bs_size = 2 if cfg_scale != 1.0 else 1
         self.model.setup_caches(bs_size)
-        with torch.autocast(device_type=self.device.type, dtype=self.dtype):
+
+        # Autocast is only supported for CUDA, not MPS
+        autocast_context = (
+            torch.autocast(device_type=self.device.type, dtype=self.dtype)
+            if self.device.type == "cuda"
+            else nullcontext()  # No autocast for MPS/CPU
+        )
+
+        with autocast_context:
             curr_token = self.model.generate_frame(
                 tokens=prompt_tokens,
                 tokens_mask=prompt_tokens_mask,
@@ -183,7 +194,13 @@ class HeartMuLaGenPipeline(Pipeline):
 
         for i in tqdm(range(max_audio_frames)):
             curr_token, curr_token_mask = _pad_audio_token(curr_token)
-            with torch.autocast(device_type=self.device.type, dtype=self.dtype):
+            # Autocast is only supported for CUDA, not MPS
+            autocast_context = (
+                torch.autocast(device_type=self.device.type, dtype=self.dtype)
+                if self.device.type == "cuda"
+                else nullcontext()  # No autocast for MPS/CPU
+            )
+            with autocast_context:
                 curr_token = self.model.generate_frame(
                     tokens=curr_token,
                     tokens_mask=curr_token_mask,
@@ -198,7 +215,10 @@ class HeartMuLaGenPipeline(Pipeline):
                 break
             frames.append(curr_token[0:1,])
         frames = torch.stack(frames).permute(1, 2, 0).squeeze(0)
-        wav = self.audio_codec.detokenize(frames)
+        # Pass the device to detokenize - convert device object to string if needed
+        device_str = str(self.device) if isinstance(
+            self.device, torch.device) else self.device
+        wav = self.audio_codec.detokenize(frames, device=device_str)
         return {"wav": wav}
 
     def postprocess(self, model_outputs: Dict[str, Any], save_path: str):
@@ -218,7 +238,19 @@ class HeartMuLaGenPipeline(Pipeline):
         if os.path.exists(
             heartcodec_path := os.path.join(pretrained_path, "HeartCodec-oss")
         ):
-            heartcodec = HeartCodec.from_pretrained(heartcodec_path, device_map=device)
+            # Handle device_map: use "cpu" for MPS (transformers may not fully support MPS in device_map)
+            # and convert device objects to strings
+            if isinstance(device, torch.device):
+                device_str = str(device)
+                # For MPS, use "cpu" in device_map and move model manually later
+                device_map = "cpu" if device_str == "mps" else device_str
+            else:
+                device_map = device if device != "mps" else "cpu"
+            heartcodec = HeartCodec.from_pretrained(
+                heartcodec_path, device_map=device_map)
+            # Move to MPS if needed (device_map used "cpu" for MPS compatibility)
+            if isinstance(device, torch.device) and device.type == "mps":
+                heartcodec = heartcodec.to(device)
         else:
             raise FileNotFoundError(
                 f"Expected to find checkpoint for HeartCodec at {heartcodec_path} but not found. Please check your folder {pretrained_path}."
@@ -230,6 +262,10 @@ class HeartMuLaGenPipeline(Pipeline):
             heartmula = HeartMuLa.from_pretrained(
                 heartmula_path, dtype=dtype, quantization_config=bnb_config
             )
+            # Move model to the specified device
+            target_device = device if isinstance(
+                device, torch.device) else torch.device(device)
+            heartmula = heartmula.to(target_device)
         else:
             raise FileNotFoundError(
                 f"Expected to find checkpoint for HeartMuLa at {heartmula_path} but not found. Please check your folder {pretrained_path}."

@@ -20,9 +20,20 @@ def parse_args():
 
 if __name__ == "__main__":
     args = parse_args()
+    
+    # Auto-detect the best available device
+    if torch.cuda.is_available():
+        device = torch.device("cuda")
+    elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+        device = torch.device("mps")
+    else:
+        device = torch.device("cpu")
+    
+    print(f"Using device: {device}")
+    
     pipe = HeartMuLaGenPipeline.from_pretrained(
         args.model_path,
-        device=torch.device("cuda"),
+        device=device,
         dtype=torch.bfloat16,
         version=args.version,
     )

@@ -13,7 +13,7 @@ authors = [
     {name = "HeartMuLa Team", email = "heartmula.ai@gmail.com"}
 ]
 dependencies = [
-    "numpy==2.0.2",
+    "numpy<2.0",
     "torch==2.4.1",
     "torchaudio==2.4.1",
     "torchtune==0.4.0",
