@@ -1,204 +1,246 @@
-<p align="center">
-    <picture>
-        <source srcset="./assets/logo.png" media="(prefers-color-scheme: dark)">
-        <img src="./assets/logo.png" width="30%">
-    </picture>
-    
-</p>
+# HeartMuLa Music Generation Server
 
-<p align="center">
-    <a href="https://heartmula.github.io/">Demo 🎶</a> &nbsp;|&nbsp; 📑 <a href="https://arxiv.org/pdf/2601.10547">Paper</a>
-    <br>
-    <a href="https://huggingface.co/HeartMuLa/HeartMuLa-oss-3B">HeartMuLa-oss-3B 🤗</a> &nbsp;|&nbsp; <a href="https://modelscope.cn/models/HeartMuLa/HeartMuLa-oss-3B">HeartMuLa-oss-3B <picture>
-        <source srcset="./assets/badge.svg" media="(prefers-color-scheme: dark)">
-        <img src="./assets/badge.svg" width="20px">
-    </picture></a>
-    
-</p>
+FastAPI server that wraps the HeartMuLa pipeline for AI music generation. This server is used by `project.ai-song-generator-web` to generate music from lyrics and style tags.
 
----
-# HeartMuLa: A Family of Open Sourced Music Foundation Models
+## 🎵 What This Does
 
-HeartMuLa is a family of open sourced music foundation models including: 
-1. HeartMuLa: a music language model that generates music conditioned on lyrics and tags with multilingual support including but not limited to English, Chinese, Japanese, Korean and Spanish.
-2. HeartCodec: a 12.5 hz music codec with high reconstruction fidelity;
-3. HeartTranscriptor: a whisper-based model specifically tuned for lyrics transcription; Check [this page](./examples/README.md) for its usage.
-4. HeartCLAP: an audio–text alignment model that establishes a unified embedding space for music descriptions and cross-modal retrieval.
----
+This server loads the HeartMuLa model and exposes a REST API for:
+- Generating music from lyrics and style tags
+- Tracking job progress
+- Returning generated audio files
 
+## 🚀 Quick Start
 
-Below shows the experiment result of our oss-3B version compared with other baselines.
-<p align="center">
-    <picture>
-        <source srcset="./assets/exp.png" media="(prefers-color-scheme: dark)">
-        <img src="./assets/exp.png" width="90%">
-    </picture>
-    
-</p>
+### Prerequisites
 
----
+- **Python 3.10+**
+- **PyTorch 2.0+**
+- **Mac with Apple Silicon (MPS)** or **NVIDIA GPU** (recommended) or CPU (very slow)
+- At least **16GB RAM** (32GB recommended)
+- **10GB disk space** for model checkpoints
 
-## 🔥 Highlight
+### 1. Install Dependencies
 
-Our latest internal version of HeartMuLa-7B achieves **comparable performance with Suno** in terms of musicality, fidelity and controllability. If you are interested, welcome to reach us out via heartmula.ai@gmail.com
-
-## 📰 News
-
-- 🚀 **14 Jan. 2026**  
-  The official release of **HeartTranscriptor-oss** and the first **HeartMuLa-oss-3B** version along with our **HeartCodec-oss**.
-
----
-## 🧭 TODOs
-
-- ⏳ Release scripts for inference acceleration and streaming inference. The current inference speed is around RTF $\approx 1.0$.
-- ⏳ Support **reference audio conditioning**, **fine-grained controllable music generation**, **hot song generation**.
-- ⏳ Release the **HeartMuLa-oss-7B** version.
-- ✅ Release inference code and pretrained checkpoints of  
-  **HeartCodec-oss, HeartMuLa-oss-3B, and HeartTranscriptor-oss**.
-
----
-
-## 🛠️ Local Deployment
-
-### ⚙️ Environment Setup
-
-We recommend using `python=3.10` for local deployment.
-
-Clone this repo and install locally.
-
-```
-git clone https://github.com/HeartMuLa/heartlib.git
-cd heartlib
+```bash
+# Install the HeartMuLa library in development mode
 pip install -e .
+
+# Install server dependencies
+pip install -r server_requirements.txt
 ```
 
-Download our pretrained checkpoints from huggingface or modelscope using the following command:
+### 2. Download Model Checkpoints
 
-```
-# if you are using huggingface
-hf download --local-dir './ckpt' 'HeartMuLa/HeartMuLaGen'
-hf download --local-dir './ckpt/HeartMuLa-oss-3B' 'HeartMuLa/HeartMuLa-oss-3B'
-hf download --local-dir './ckpt/HeartCodec-oss' 'HeartMuLa/HeartCodec-oss'
+The model checkpoints should already be in the `ckpt/` directory. If not:
 
-# if you are using modelscope
-modelscope download --model 'HeartMuLa/HeartMuLaGen' --local_dir './ckpt'
-modelscope download --model 'HeartMuLa/HeartMuLa-oss-3B' --local_dir './ckpt/HeartMuLa-oss-3B'
-modelscope download --model 'HeartMuLa/HeartCodec-oss' --local_dir './ckpt/HeartCodec-oss'
+```bash
+# From Hugging Face
+huggingface-cli download --local-dir './ckpt' 'HeartMuLa/HeartMuLaGen'
+huggingface-cli download --local-dir './ckpt/HeartMuLa-oss-3B' 'HeartMuLa/HeartMuLa-oss-3B'
+huggingface-cli download --local-dir './ckpt/HeartCodec-oss' 'HeartMuLa/HeartCodec-oss'
 ```
 
-After downloading, the `./ckpt` subfolder should structure like this:
-```
-./ckpt/
-├── HeartCodec-oss/
-├── HeartMuLa-oss-3B/
-├── gen_config.json
-└── tokenizer.json
-```
+### 3. Start the Server
 
+```bash
+# Option 1: Using the startup script (recommended)
+./start-server.sh
 
-### ▶️ Example Usage
-
-To generate music, run:
-
-```
-python ./examples/run_music_generation.py --model_path=./ckpt --version="3B"
+# Option 2: Direct Python command
+python server.py
 ```
 
-By default this command will generate a piece of music conditioned on lyrics and tags provided in `./assets` folder. The output music will be saved at `./assets/output.mp3`.
+The server will start on **http://localhost:8000**
 
-All parameters:
+## 📝 Environment Variables
 
-- `--model_path` (required): Path to the pretrained model checkpoint
-- `--lyrics`: Path to lyrics file (default: `./assets/lyrics.txt`)
-- `--tags`: Path to tags file (default: `./assets/tags.txt`)
-- `--save_path`: Output audio file path (default: `./assets/output.mp3`)
-- `--max_audio_length_ms`: Maximum audio length in milliseconds (default: 240000)
-- `--topk`: Top-k sampling parameter for generation (default: 50)
-- `--temperature`: Sampling temperature for generation (default: 1.0)
-- `--cfg_scale`: Classifier-free guidance scale (default: 1.5)
-- `--version`: The version of HeartMuLa, choose between [`3B`, `7B`]. (default: `3B`) # `7B` version not released yet.
+Create a `.env` file in this directory (optional, defaults work for most cases):
 
-Recommended format of lyrics and tags:
-```txt
-[Intro]
+```bash
+# Model configuration
+MODEL_PATH=./ckpt              # Path to model checkpoints
+MODEL_VERSION=3B               # Model version (3B or 7B)
 
-[Verse]
-The sun creeps in across the floor
-I hear the traffic outside the door
-The coffee pot begins to hiss
-It is another morning just like this
+# Server configuration
+SERVER_PORT=8000               # Port to run the server on
+HOST=0.0.0.0                   # Host to bind to
 
-[Prechorus]
-The world keeps spinning round and round
-Feet are planted on the ground
-I find my rhythm in the sound
-
-[Chorus]
-Every day the light returns
-Every day the fire burns
-We keep on walking down this street
-Moving to the same steady beat
-It is the ordinary magic that we meet
-
-[Verse]
-The hours tick deeply into noon
-Chasing shadows,chasing the moon
-Work is done and the lights go low
-Watching the city start to glow
-
-[Bridge]
-It is not always easy,not always bright
-Sometimes we wrestle with the night
-But we make it to the morning light
-
-[Chorus]
-Every day the light returns
-Every day the fire burns
-We keep on walking down this street
-Moving to the same steady beat
-
-[Outro]
-Just another day
-Every single day
+# Generation defaults
+MAX_AUDIO_LENGTH_MS=120000     # Max audio length (2 minutes)
+DEFAULT_TEMPERATURE=1.0        # Sampling temperature
+DEFAULT_TOPK=50                # Top-k sampling
+DEFAULT_CFG_SCALE=1.5          # Classifier-free guidance scale
 ```
 
-Our different tags are comma-separated without spaces as illustrated below:
-```txt
-piano,happy,wedding,synthesizer,romantic
+## 🔧 API Endpoints
+
+### Health Check
+```bash
+GET /health
 ```
 
----
+Returns model status and device information.
 
-## 🙏 Acknowledgements
-
-This repository is developed on the basis of [ConversationTTS](https://github.com/Audio-Foundation-Models/ConversationTTS). We thank the authors for their open source contributions.
-
-## ⚖️ License & Ethics Statement
-
-This repository is licensed under the
-Creative Commons Attribution–NonCommercial 4.0 International License (CC BY-NC 4.0).
-
-🔒 For non-commercial research and educational use only
-
-🚫 Any commercial use is strictly prohibited
-
-⚠️ Users are solely responsible for ensuring that generated content does not infringe any third-party copyrights
-
----
-
-## 📚 Citation
-
-```
-@misc{yang2026heartmulafamilyopensourced,
-      title={HeartMuLa: A Family of Open Sourced Music Foundation Models}, 
-      author={Dongchao Yang and Yuxin Xie and Yuguo Yin and Zheyu Wang and Xiaoyu Yi and Gongxi Zhu and Xiaolong Weng and Zihan Xiong and Yingzhe Ma and Dading Cong and Jingliang Liu and Zihang Huang and Jinghan Ru and Rongjie Huang and Haoran Wan and Peixu Wang and Kuoxi Yu and Helin Wang and Liming Liang and Xianwei Zhuang and Yuanyuan Wang and Haohan Guo and Junjie Cao and Zeqian Ju and Songxiang Liu and Yuewen Cao and Heming Weng and Yuexian Zou},
-      year={2026},
-      eprint={2601.10547},
-      archivePrefix={arXiv},
-      primaryClass={cs.SD},
-      url={https://arxiv.org/abs/2601.10547}, 
+**Response:**
+```json
+{
+  "status": "healthy",
+  "model_loaded": true,
+  "device": "mps"
 }
 ```
 
-## 📬 Contact
-If you are interested in HeartMuLa, feel free to reach us at heartmula.ai@gmail.com
+### Start Music Generation
+```bash
+POST /generate
+Content-Type: application/json
+
+{
+  "lyrics": "[Verse]\nYour lyrics here...\n\n[Chorus]\nChorus lyrics...",
+  "tags": "pop,happy,piano",
+  "max_audio_length_ms": 120000,
+  "temperature": 1.0,
+  "topk": 50,
+  "cfg_scale": 1.5
+}
+```
+
+**Response:**
+```json
+{
+  "job_id": "uuid-here",
+  "status": "pending"
+}
+```
+
+### Get Job Status
+```bash
+GET /jobs/{job_id}
+```
+
+**Response:**
+```json
+{
+  "job_id": "uuid-here",
+  "status": "completed",
+  "progress_percent": 100,
+  "current_step": "done"
+}
+```
+
+### Download Generated Audio
+```bash
+GET /download/{job_id}
+```
+
+Returns the MP3 audio file.
+
+### Cancel Job
+```bash
+POST /cancel/{job_id}
+```
+
+## 🎨 Lyrics Format
+
+Structure your lyrics with section tags:
+
+```
+[Intro]
+
+[Verse]
+Your verse lyrics here
+Line by line
+
+[Prechorus]
+Building up...
+
+[Chorus]
+Catchy chorus part
+Repeat this part
+
+[Bridge]
+Different melody here
+
+[Outro]
+Ending...
+```
+
+## 🏷️ Style Tags
+
+Combine tags to control the music style:
+
+**Instruments:** piano, guitar, drums, violin, saxophone, synthesizer, orchestra
+
+**Genres:** pop, rock, jazz, classical, electronic, folk, hip-hop, country
+
+**Moods:** happy, sad, romantic, energetic, calm, dramatic, uplifting
+
+**Occasions:** child-friendly, wedding, birthday, workout, study, party
+
+Example: `pop,happy,piano,child-friendly`
+
+## 🖥️ Hardware Requirements
+
+### Recommended Setup
+- **Apple Silicon (M1/M2/M3)** with 16GB+ RAM
+- **NVIDIA GPU** with 16GB+ VRAM
+- Generation time: ~RTF 1.0 (4 min song = 4 min generation)
+
+### Minimum Setup
+- **CPU only** (Intel/AMD)
+- 16GB+ RAM
+- Generation time: ~RTF 5-10x (4 min song = 20-40 min)
+
+## 🐛 Troubleshooting
+
+### Model Not Loading
+```bash
+# Check if checkpoints exist
+ls -lh ckpt/
+
+# Reinstall dependencies
+pip install --upgrade torch torchaudio transformers
+```
+
+### Out of Memory
+- Reduce `max_audio_length_ms` to 60000 (1 minute)
+- Close other applications
+- Use CPU instead of GPU if GPU memory is insufficient
+
+### Server Won't Start
+```bash
+# Check if port 8000 is already in use
+lsof -i :8000
+
+# Use a different port
+export SERVER_PORT=8001
+python server.py
+```
+
+## 📦 Generated Files
+
+Audio files are saved in `generated/` directory:
+- Format: MP3
+- Naming: `{job_id}.mp3`
+- Automatic cleanup: Files older than 24 hours are removed
+
+## 🔗 Integration
+
+This server is designed to work with `project.ai-song-generator-web`:
+
+1. Start this server first: `./start-server.sh`
+2. Then start the web app in the other project
+3. The web app connects via `http://localhost:8000`
+
+## 📄 License
+
+The HeartMuLa model is licensed under **CC BY-NC 4.0** (non-commercial use only).
+
+Server wrapper code: Proprietary - Kazoo Education
+
+## 🔗 Original HeartMuLa Project
+
+This is a fork/wrapper of the original HeartMuLa project:
+- Paper: https://arxiv.org/pdf/2601.10547
+- Demo: https://heartmula.github.io/
+- Hugging Face: https://huggingface.co/HeartMuLa/HeartMuLa-oss-3B
