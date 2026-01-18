@@ -9,3 +9,4 @@ ckpt/
 **.egg-info/
 build/
 .idea/
+.env
